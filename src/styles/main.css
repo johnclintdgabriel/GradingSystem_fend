@@ -1,0 +1,22 @@
+/* Import custom component styles first */
+@import "./components/buttons.css";
+@import "./components/cards.css";
+@import "./components/inputs.css";
+@import "./components/modals.css";
+@import "./components/table.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+
+  .nav-link {
+    @apply flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-800 transition text-sm sm:text-base;
+  }
+
+  .nav-active {
+    @apply bg-blue-600 text-white;
+  }
+
+}
