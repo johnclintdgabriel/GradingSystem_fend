@@ -23,8 +23,6 @@
       <table class="w-full table-auto border-collapse">
         <thead>
           <tr class="bg-gray-100">
-
-            <!-- 🔥 SORTABLE GRADE -->
             <th @click="sortBy('grade_level')" class="border px-4 py-2 cursor-pointer">
               Grade
               <span v-if="sortKey === 'grade_level'">
@@ -32,7 +30,6 @@
               </span>
             </th>
 
-            <!-- 🔥 SORTABLE SECTION -->
             <th @click="sortBy('name')" class="border px-4 py-2 cursor-pointer">
               Section
               <span v-if="sortKey === 'name'">
@@ -96,6 +93,7 @@
         </h2>
 
         <form @submit.prevent="submitSection" class="flex flex-col gap-4">
+          
           <!-- Grade -->
           <div class="flex flex-col">
             <label class="mb-1 font-semibold">Grade</label>
@@ -128,7 +126,7 @@
             <label class="mb-1 font-semibold">Adviser</label>
             <select v-model="newSection.adviser_id" required class="border px-3 py-2 rounded">
               <option disabled value="">
-                {{ teachers.length ? 'Select Adviser' : 'Loading teachers...' }}
+                {{ teachers.length ? 'Select Adviser' : 'No available teachers' }}
               </option>
               <option v-for="t in teachers" :key="t.id" :value="t.id">
                 {{ t.name }}
@@ -139,12 +137,10 @@
             </span>
           </div>
 
-          <button
-            type="submit"
-            class="btn-primary w-full mb-2"
-          >
+          <button type="submit" class="btn-primary w-full mb-2">
             {{ editingSection ? 'Update' : 'Save' }}
           </button>
+
         </form>
       </div>
     </div>
@@ -152,7 +148,7 @@
 </template>
 
 <script>
-import axios from 'axios';
+import api from '@/services/api';
 
 export default {
   data() {
@@ -162,11 +158,11 @@ export default {
       teachers: [],
       selectedGrade: '',
 
-      // 🔥 SORT STATE
       sortKey: '',
       sortOrder: 'asc',
 
       isModalOpen: false,
+      isSubmitting: false,
       newSection: { grade_level: '', name: '', adviser_id: '' },
       editingSection: null,
       errors: {},
@@ -183,13 +179,11 @@ export default {
         );
       });
 
-      // 🔥 SORT LOGIC
       if (this.sortKey) {
         filtered.sort((a, b) => {
           let valA = a[this.sortKey];
           let valB = b[this.sortKey];
 
-          // Handle Grade properly (extract number)
           if (this.sortKey === 'grade_level') {
             valA = parseInt(valA.replace('Grade ', ''));
             valB = parseInt(valB.replace('Grade ', ''));
@@ -208,13 +202,21 @@ export default {
     }
   },
 
+  watch: {
+    sections: {
+      handler() {
+        this.fetchTeachers(); // 🔥 auto update teachers when sections change
+      },
+      deep: true
+    }
+  },
+
   mounted() {
     this.fetchSections();
     this.fetchTeachers();
   },
 
   methods: {
-    // 🔥 SORT FUNCTION
     sortBy(key) {
       if (this.sortKey === key) {
         this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
@@ -240,45 +242,63 @@ export default {
 
     async fetchSections() {
       try {
-        const res = await axios.get('http://127.0.0.1:8000/api/sections');
+        const res = await api.get('/sections');
         const data = Array.isArray(res.data) ? res.data : res.data.data || [];
         this.sections = data.map(s => ({ ...s, adviser: s.adviser || null }));
       } catch (err) {
-        console.error('Error fetching sections:', err);
+        console.error(err);
       }
     },
 
     async fetchTeachers() {
       try {
-        const res = await axios.get('http://127.0.0.1:8000/api/FetchTeacherUsernames');
-        this.teachers = res.data.map(t => ({
+        const res = await api.get('/FetchTeacherUsernames');
+
+        let allTeachers = res.data.map(t => ({
           id: t.id,
           name: t.name || t.username || 'Unknown'
         }));
+
+        const adviserIds = this.sections.map(s => s.adviser_id);
+
+        this.teachers = allTeachers.filter(t => {
+          return (
+            !adviserIds.includes(t.id) ||
+            (this.editingSection && this.editingSection.adviser_id === t.id)
+          );
+        });
+
       } catch (err) {
-        console.error('Error fetching teachers:', err);
+        console.error(err);
       }
     },
 
     async submitSection() {
       this.errors = {};
+
+      const duplicate = this.sections.find(s => 
+        s.grade_level === this.newSection.grade_level &&
+        s.name.toLowerCase() === this.newSection.name.toLowerCase() &&
+        (!this.editingSection || s.id !== this.editingSection.id)
+      );
+
+      if (duplicate) {
+        this.errors.name = ['This section already exists in this grade.'];
+        return;
+      }
+
       try {
-        const payload = {
-          grade_level: this.newSection.grade_level,
-          name: this.newSection.name,
-          adviser_id: this.newSection.adviser_id
-        };
+        const payload = { ...this.newSection };
 
-        const url = this.editingSection
-          ? `http://127.0.0.1:8000/api/sections/${this.editingSection.id}`
-          : 'http://127.0.0.1:8000/api/sections/create';
+        if (this.editingSection) {
+          await api.put(`/sections/${this.editingSection.id}/update`, payload);
+          alert('Section updated!');
+        } else {
+          await api.post('/sections/create', payload);
+          alert('Section created!');
+        }
 
-        const method = this.editingSection ? 'put' : 'post';
-
-        await axios[method](url, payload);
-
-        alert(this.editingSection ? 'Section updated!' : 'Section created!');
-        this.fetchSections();
+        await this.fetchSections(); // 🔥 triggers watcher → refresh teachers
         this.closeModal();
 
       } catch (error) {
@@ -286,19 +306,18 @@ export default {
           this.errors = error.response.data.errors;
         } else {
           console.error(error);
-          alert('An unexpected error occurred.');
+          alert('Unexpected error.');
         }
       }
     },
 
     async deleteSection(id) {
-      if (confirm('Are you sure you want to delete this section?')) {
+      if (confirm('Are you sure?')) {
         try {
-          await axios.delete(`http://127.0.0.1:8000/api/sections/${id}`);
+          await api.delete(`/sections/${id}/delete`);
           this.sections = this.sections.filter(s => s.id !== id);
         } catch (err) {
           console.error(err);
-          alert('Failed to delete section.');
         }
       }
     },
@@ -312,7 +331,7 @@ export default {
       };
       this.isModalOpen = true;
       this.errors = {};
-    }
+    },
   }
 };
 </script>
