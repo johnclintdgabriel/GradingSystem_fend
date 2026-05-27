@@ -1,154 +1,407 @@
 <template>
   <div>
-    <h1 class="text-2xl font-bold mb-6">Sections</h1>
 
-    <!-- Add Section Button -->
-    <button
-      @click="openModal()"
-      class="mb-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition"
-    >
-      Add Section
-    </button>
+    <!-- ================= SECTIONS VIEW ================= -->
+    <div v-if="!selectedSection">
 
-    <!-- Grade Filter -->
-    <div class="mb-4">
-      <select v-model="selectedGrade" class="border px-3 py-2 rounded w-60">
-        <option value="">All Grades</option>
-        <option v-for="g in grades" :key="g" :value="g">{{ g }}</option>
-      </select>
+      <h1 class="text-2xl font-bold mb-6">Sections</h1>
+
+      <button
+        @click="openModal()"
+        class="mb-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+      >
+        Add Section
+      </button>
+
+      <div class="mb-4">
+        <select v-model="selectedGrade" class="border px-3 py-2 rounded w-60">
+          <option value="">All Grades</option>
+          <option v-for="g in grades" :key="g" :value="g">{{ g }}</option>
+        </select>
+      </div>
+
+      <div class="bg-white p-6 rounded-xl shadow mb-6">
+        <table class="w-full table-auto border-collapse">
+
+          <thead>
+            <tr class="bg-gray-100">
+              <th class="border px-4 py-2">Grade</th>
+              <th class="border px-4 py-2">Section</th>
+              <th class="border px-4 py-2">Adviser</th>
+              <th class="border px-4 py-2">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr
+              v-for="s in visibleSections"
+              :key="s.id"
+              class="hover:bg-gray-50 cursor-pointer"
+              @click="openSection(s)"
+            >
+              <td class="border px-4 py-2">{{ s.grade_level }}</td>
+
+              <td class="border px-4 py-2 text-blue-600 font-semibold">
+                {{ s.name }}
+              </td>
+
+              <td class="border px-4 py-2">
+                {{ s.adviser?.username || 'N/A' }}
+              </td>
+
+              <td class="border px-4 py-2 flex gap-2" @click.stop>
+                <button
+                  @click="editSection(s)"
+                  class="px-2 py-1 bg-yellow-400 text-white rounded"
+                >
+                  Edit
+                </button>
+
+                <button
+                  @click="askDelete(s.id)"
+                  class="px-2 py-1 bg-red-500 text-white rounded"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          </tbody>
+
+        </table>
+      </div>
+
     </div>
 
-    <!-- Sections Table -->
-    <div class="bg-white p-6 rounded-xl shadow mb-6">
+    <!-- ================= SECTION DETAIL VIEW ================= -->
+    <div v-else>
+
+      <div>
+          <h1 class="text-2xl font-bold">
+            {{ selectedSection.name }} - Students
+          </h1>
+          <p class="text-gray-500">
+            {{ selectedSection.grade_level }}
+          </p>
+        </div>
+
+    <div class="bg-white p-6 rounded-xl shadow">
+          <button
+        @click="openStudentModal()"
+        class="px-4 py-2 bg-green-500 text-white rounded"
+      >
+        Add Student
+      </button>
+
+      <button
+            @click="selectedSection = null"
+            class="px-4 py-2 bg-gray-500 text-white rounded"
+          >
+            Back
+      </button>
+
+      <button
+            @click="importModal = true"
+            class="px-4 py-2 bg-blue-500 text-white rounded"
+          >
+            Import Students
+      </button>
+
+
       <table class="w-full table-auto border-collapse">
-        <thead>
-          <tr class="bg-gray-100">
-            <th @click="sortBy('grade_level')" class="border px-4 py-2 cursor-pointer">
-              Grade
-              <span v-if="sortKey === 'grade_level'">
-                {{ sortOrder === 'asc' ? '↑' : '↓' }}
-              </span>
-            </th>
 
-            <th @click="sortBy('name')" class="border px-4 py-2 cursor-pointer">
-              Section
-              <span v-if="sortKey === 'name'">
-                {{ sortOrder === 'asc' ? '↑' : '↓' }}
-              </span>
-            </th>
+      <thead>
+        <tr class="bg-gray-100">
+          <th class="border px-4 py-2">#</th>
+          <th class="border px-4 py-2">Name</th>
+          <th class="border px-4 py-2">Gender</th>
+          <th class="border px-4 py-2">Action</th>
+        </tr>
+      </thead>
 
-            <th class="border px-4 py-2">Adviser</th>
-            <th class="border px-4 py-2">Actions</th>
-          </tr>
-        </thead>
+      <tbody>
+        <tr v-for="(s, i) in students" :key="s.id || i">
+          
+          <!-- NUMBERING -->
+          <td class="border px-4 py-2 font-semibold">
+            {{ i + 1 }}
+          </td>
 
-        <tbody>
-          <tr v-for="s in visibleSections" :key="s.id">
-            <td class="border px-4 py-2">{{ s.grade_level }}</td>
-            <td class="border px-4 py-2">{{ s.name }}</td>
-            <td class="border px-4 py-2">{{ s.adviser?.username || 'N/A' }}</td>
+          <td class="border px-4 py-2">
+            {{ s.name }}
+          </td>
 
-            <td class="border px-1 py-1 flex gap-2">
-              <button
-                @click="editSection(s)"
-                class="px-2 py-1 bg-yellow-400 text-white rounded hover:bg-yellow-500"
-              >
-                Edit
-              </button>
-              <button
-                @click="deleteSection(s.id)"
-                class="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
-              >
-                Delete
-              </button>
-            </td>
-          </tr>
+          <td class="border px-4 py-2">
+            {{ s.gender }}
+          </td>
 
-          <tr v-if="visibleSections.length === 0">
-            <td colspan="5" class="border px-4 py-2 text-center text-gray-500">
-              No sections available
-            </td>
-          </tr>
-        </tbody>
+          <td class="border px-4 py-2">
+            <button
+            @click.stop="editStudent(s)"
+            class="ml-2 px-2 py-1 bg-yellow-400 text-white rounded"
+          >
+            Edit
+          </button>
+
+          <button
+            @click.stop="deleteStudent(s.id)"
+            class="px-2 py-1 bg-red-500 text-white rounded"
+          >
+            Delete
+          </button>
+          </td>
+
+
+        </tr>
+
+        <tr v-if="students.length === 0">
+          <td colspan="3" class="text-center py-4 text-gray-500">
+            No students in this section
+          </td>
+        </tr>
+      </tbody>
       </table>
+      </div>
     </div>
 
-    <!-- Modal -->
-    <div v-if="isModalOpen" class="fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        @click="closeModal"
-        class="absolute inset-0 bg-black bg-opacity-40 backdrop-blur-sm"
-      ></div>
+    <!-- ================= ADD / EDIT STUDENT MODAL ================= -->
+    <div v-if="studentModal" class="fixed inset-0 flex items-center justify-center z-50">
 
-      <div class="bg-white rounded-xl shadow-lg z-10 p-6 w-96 relative">
+      <div class="absolute inset-0 bg-black bg-opacity-40" @click="closeStudentModal"></div>
+
+      <div class="bg-white w-96 p-6 rounded-xl z-10">
+
+        <h2 class="text-xl font-bold mb-4">
+          {{ editingStudent ? 'Edit Student' : 'Add Student' }}
+        </h2>
+
+        <form @submit.prevent="submitStudent" class="flex flex-col gap-4">
+
+          <input
+            v-model="studentForm.name"
+            type="text"
+            placeholder="Student Name"
+            class="border px-3 py-2 rounded"
+            required
+          />
+
+          <select v-model="studentForm.gender" class="border px-3 py-2 rounded" required>
+            <option disabled value="">Select Gender</option>
+            <option>Male</option>
+            <option>Female</option>
+          </select>
+
+          <button class="bg-blue-500 text-white py-2 rounded">
+            Submit
+          </button>
+
+        </form>
+
+      </div>
+    </div>
+
+
+    <!-- ================= IMPORT EXCEL MODAL ================= -->
+    <div v-if="importModal" class="fixed inset-0 flex items-center justify-center z-50">
+
+      <div class="absolute inset-0 bg-black bg-opacity-40" @click="importModal = false"></div>
+
+      <div class="bg-white w-[600px] p-6 rounded-xl z-10">
+
+        <h2 class="text-xl font-bold mb-4">Import Students (Excel)</h2>
+
+        <!-- FILE INPUT -->
+        <input
+          type="file"
+          accept=".xlsx,.xls"
+          @change="handleFileUpload"
+          class="mb-4"
+        />
+
+        <!-- PREVIEW -->
+        <div v-if="importPreview.length" class="max-h-64 overflow-y-auto border rounded mb-4">
+
+          <table class="w-full text-sm">
+            <thead class="bg-gray-100">
+              <tr>
+                <th class="p-2 border">Name</th>
+                <th class="p-2 border">Gender</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr v-for="(s, i) in importPreview" :key="i">
+                <td class="p-2 border">{{ s.name }}</td>
+                <td class="p-2 border">{{ s.gender }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+        </div>
+
+        <!-- IMPORT BUTTON -->
         <button
-          @click="closeModal"
-          class="absolute top-3 right-3 text-red-500 font-bold hover:text-red-700"
+          v-if="importPreview.length"
+          @click="importStudents"
+          class="w-full bg-green-500 text-white py-2 rounded"
+          :disabled="isProcessingImport"
         >
-          X
+          {{ isProcessingImport ? 'Importing...' : 'Import to Section' }}
         </button>
+
+      </div>
+
+    </div>
+
+    <!-- ================= CONFIRM STUDENT ACTION MODAL (for add/edit) ================= -->
+
+    <div v-if="confirmStudentModal" class="fixed inset-0 flex items-center justify-center z-50">
+
+      <div class="absolute inset-0 bg-black bg-opacity-40"></div>
+
+      <div class="bg-white p-6 rounded-xl w-96 z-10">
+
+        <h2 class="text-xl font-bold mb-4 text-blue-600">
+          Confirm Action
+        </h2>
+
+        <p class="mb-4">
+          Are you sure you want to
+          <b>{{ editingStudent ? 'update' : 'add' }}</b> this student?
+        </p>
+
+        <div class="flex justify-end gap-2">
+          <button
+            @click="confirmStudentModal = false"
+            class="px-4 py-2 bg-gray-400 text-white rounded"
+          >
+            Cancel
+          </button>
+
+          <button
+            @click="executeStudentAction"
+            class="px-4 py-2 bg-green-500 text-white rounded"
+          >
+            Confirm
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div v-if="showDeleteStudentModal" class="fixed inset-0 flex items-center justify-center z-50">
+
+      <div class="absolute inset-0 bg-black bg-opacity-40"></div>
+
+      <div class="bg-white p-6 rounded-xl w-96 z-10">
+
+        <h2 class="text-xl font-bold mb-4 text-red-600">
+          Confirm Delete
+        </h2>
+
+        <p class="mb-4">
+          Are you sure you want to delete this student?
+        </p>
+
+        <div class="flex justify-end gap-2">
+          <button
+            @click="showDeleteStudentModal = false"
+            class="px-4 py-2 bg-gray-400 text-white rounded"
+          >
+            Cancel
+          </button>
+
+          <button
+            @click="confirmDeleteStudent"
+            class="px-4 py-2 bg-red-500 text-white rounded"
+          >
+            Delete
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+
+
+    <!-- ================= SECTION ADD / EDIT MODAL ================= -->
+    <div v-if="isModalOpen" class="fixed inset-0 flex items-center justify-center z-50">
+
+      <div class="absolute inset-0 bg-black bg-opacity-40" @click="closeModal"></div>
+
+      <div class="bg-white w-96 p-6 rounded-xl z-10">
 
         <h2 class="text-xl font-bold mb-4">
           {{ editingSection ? 'Edit Section' : 'Add Section' }}
         </h2>
 
         <form @submit.prevent="submitSection" class="flex flex-col gap-4">
-          
-          <!-- Grade -->
-          <div class="flex flex-col">
-            <label class="mb-1 font-semibold">Grade</label>
-            <select v-model="newSection.grade_level" required class="border px-3 py-2 rounded">
-              <option disabled value="">Select Grade</option>
-              <option v-for="g in grades" :key="g" :value="g">{{ g }}</option>
-            </select>
-            <span class="text-red-500 text-sm" v-if="errors.grade_level">
-              {{ errors.grade_level[0] }}
-            </span>
-          </div>
 
-          <!-- Section -->
-          <div class="flex flex-col">
-            <label class="mb-1 font-semibold">Section</label>
-            <input
-              v-model="newSection.name"
-              type="text"
-              placeholder="Enter Section"
-              required
-              class="border px-3 py-2 rounded"
-            />
-            <span class="text-red-500 text-sm" v-if="errors.name">
-              {{ errors.name[0] }}
-            </span>
-          </div>
+          <select v-model="newSection.grade_level" class="border px-3 py-2 rounded" required>
+            <option disabled value="">Select Grade</option>
+            <option v-for="g in grades" :key="g" :value="g">{{ g }}</option>
+          </select>
 
-          <!-- Adviser -->
-          <div class="flex flex-col">
-            <label class="mb-1 font-semibold">Adviser</label>
-            <select v-model="newSection.adviser_id" required class="border px-3 py-2 rounded">
-              <option disabled value="">
-                {{ teachers.length ? 'Select Adviser' : 'No available teachers' }}
-              </option>
-              <option v-for="t in teachers" :key="t.id" :value="t.id">
-                {{ t.name }}
-              </option>
-            </select>
-            <span class="text-red-500 text-sm" v-if="errors.adviser_id">
-              {{ errors.adviser_id[0] }}
-            </span>
-          </div>
+          <input
+            v-model="newSection.name"
+            type="text"
+            placeholder="Section Name"
+            class="border px-3 py-2 rounded"
+            required
+          />
 
-          <button type="submit" class="btn-primary w-full mb-2">
-            {{ editingSection ? 'Update' : 'Save' }}
+          <select v-model="newSection.adviser_id" class="border px-3 py-2 rounded" required>
+            <option disabled value="">Select Adviser</option>
+            <option
+              v-for="t in teachers"
+              :key="t.id"
+              :value="t.id"
+            >
+              {{ t.name }}
+              <span v-if="isAssigned(t.id)"> (Already Adviser)</span>
+            </option>
+
+
+          </select>
+
+          <button class="bg-blue-500 text-white py-2 rounded">
+            Submit
           </button>
 
         </form>
+
+      </div>
+
+    </div>
+
+    <!-- ================= DELETE CONFIRM MODAL ================= -->
+    <div v-if="showDeleteModal" class="fixed inset-0 flex items-center justify-center z-50">
+
+      <div class="absolute inset-0 bg-black bg-opacity-40"></div>
+
+      <div class="bg-white p-6 rounded-xl w-96 z-10">
+
+        <h2 class="text-xl font-bold mb-4 text-red-600">Confirm Delete</h2>
+        <p class="mb-4">Are you sure you want to delete this section?</p>
+
+        <div class="flex justify-end gap-2">
+          <button @click="cancelDelete" class="px-4 py-2 bg-gray-400 text-white rounded">
+            Cancel
+          </button>
+
+          <button @click="confirmDelete" class="px-4 py-2 bg-red-500 text-white rounded">
+            Yes, Delete
+          </button>
+        </div>
+
       </div>
     </div>
+
   </div>
 </template>
 
 <script>
 import api from '@/services/api';
+import * as XLSX from 'xlsx';
 
 export default {
   data() {
@@ -156,191 +409,411 @@ export default {
       grades: ["Grade 7", "Grade 8", "Grade 9", "Grade 10", "Grade 11", "Grade 12"],
       sections: [],
       teachers: [],
-      selectedGrade: '',
+      students: [],
 
-      sortKey: '',
-      sortOrder: 'asc',
+      selectedGrade: '',
+      selectedSection: null,
 
       isModalOpen: false,
-      isSubmitting: false,
-      newSection: { grade_level: '', name: '', adviser_id: '' },
+      importModal: false,
+
       editingSection: null,
-      errors: {},
+
+      newSection: {
+        grade_level: '',
+        name: '',
+        adviser_id: ''
+      },
+
+      studentForm: {
+        name: '',
+        gender: ''
+      },
+      
+      studentModal: false,
+      editingStudent: null,
+
+      confirmStudentModal: false,
+      pendingStudentAction: null, // function callback
+
+      pendingDeleteStudentId: null,
+      showDeleteStudentModal: false,
+
+      showDeleteModal: false,
+      pendingDeleteId: null,
+
+      importPreview: [],
+      isProcessingImport: false
     };
   },
 
   computed: {
     visibleSections() {
-      let filtered = this.sections.filter(s => {
-        return (
-          (!this.selectedGrade || s.grade_level === this.selectedGrade) &&
-          s.grade_level &&
-          s.name
-        );
-      });
-
-      if (this.sortKey) {
-        filtered.sort((a, b) => {
-          let valA = a[this.sortKey];
-          let valB = b[this.sortKey];
-
-          if (this.sortKey === 'grade_level') {
-            valA = parseInt(valA.replace('Grade ', ''));
-            valB = parseInt(valB.replace('Grade ', ''));
-          }
-
-          if (typeof valA === 'string') valA = valA.toLowerCase();
-          if (typeof valB === 'string') valB = valB.toLowerCase();
-
-          if (valA < valB) return this.sortOrder === 'asc' ? -1 : 1;
-          if (valA > valB) return this.sortOrder === 'asc' ? 1 : -1;
-          return 0;
-        });
-      }
-
-      return filtered;
+      return this.sections.filter(s =>
+        !this.selectedGrade || s.grade_level === this.selectedGrade
+      );
     }
   },
 
-  watch: {
-    sections: {
-      handler() {
-        this.fetchTeachers(); // 🔥 auto update teachers when sections change
-      },
-      deep: true
+    availableTeachers() {
+    if (!Array.isArray(this.teachers) || !Array.isArray(this.sections)) {
+      return [];
     }
+
+    const usedIds = new Set(
+      this.sections.map(s => Number(s.adviser_id))
+    );
+
+    return this.teachers.filter(t => !usedIds.has(Number(t.id)));
   },
 
-  mounted() {
+
+
+
+
+  mounted() { 
     this.fetchSections();
     this.fetchTeachers();
   },
 
   methods: {
-    sortBy(key) {
-      if (this.sortKey === key) {
-        this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
-      } else {
-        this.sortKey = key;
-        this.sortOrder = 'asc';
-      }
+    
+    isAssigned(teacherId) {
+      return this.sections.some(
+        s => s.adviser_id === teacherId
+      );
     },
+
+    async fetchSections() {
+      const res = await api.get('/sections');
+      this.sections = res.data;
+    },
+
+    async fetchTeachers() {
+      const res = await api.get('/FetchTeacherUsernames');
+
+      console.log("RAW TEACHERS:", res.data);
+
+      this.teachers = res.data.map(t => ({
+        id: t.id,
+        name: t.name || t.username
+      }));
+    },
+
+
+    openSection(section) {
+      this.selectedSection = section;
+      this.students = []; // clear old data
+      this.fetchSectionStudents();
+    },
+
+
 
     openModal() {
       this.isModalOpen = true;
-      if (!this.editingSection) {
-        this.newSection = { grade_level: '', name: '', adviser_id: '' };
-        this.errors = {};
-      }
-    },
+      this.newSection = { grade_level: '', name: '', adviser_id: '' };
+    },  
 
     closeModal() {
       this.isModalOpen = false;
       this.editingSection = null;
-      this.errors = {};
     },
 
-    async fetchSections() {
-      try {
-        const res = await api.get('/sections');
-        const data = Array.isArray(res.data) ? res.data : res.data.data || [];
-        this.sections = data.map(s => ({ ...s, adviser: s.adviser || null }));
-      } catch (err) {
-        console.error(err);
+    submitSection() {
+      this.confirmUpdate();
+    },
+
+    openStudentModal() {
+      this.closeAllModals();
+      this.studentModal = true;
+      this.editingStudent = null;
+      this.studentForm = {
+        name: '',
+        gender: ''
+      };
+    },
+
+    closeStudentModal() {
+      this.studentModal = false;
+      this.editingStudent = null;
+    },
+
+    async confirmUpdate() {
+      const payload = { ...this.newSection };
+
+      if (this.editingSection) {
+        await api.put(`/sections/${this.editingSection.id}/update`, payload);
+      } else {
+        await api.post('/sections/create', payload);
       }
+
+      this.closeModal();
+      this.fetchSections();
     },
 
-    async fetchTeachers() {
-      try {
-        const res = await api.get('/FetchTeacherUsernames');
+    editSection(s) {
+      this.closeAllModals();
 
-        let allTeachers = res.data.map(t => ({
-          id: t.id,
-          name: t.name || t.username || 'Unknown'
-        }));
+      this.editingSection = s;
 
-        const adviserIds = this.sections.map(s => s.adviser_id);
+      this.newSection = {
+        grade_level: s.grade_level,
+        name: s.name,
+        adviser_id: s.adviser_id ?? s.adviser?.id ?? ''
+      };
 
-        this.teachers = allTeachers.filter(t => {
+      this.isModalOpen = true;
+    },
+
+
+    askDelete(id) {
+      this.closeAllModals();
+      this.pendingDeleteId = id;
+      this.showDeleteModal = true;
+    },
+
+    async confirmDelete() {
+      await api.delete(`/sections/${this.pendingDeleteId}/delete`);
+      this.sections = this.sections.filter(s => s.id !== this.pendingDeleteId);
+      this.showDeleteModal = false;
+    },
+
+    cancelDelete() {
+      this.showDeleteModal = false;
+    },
+
+    // 🔥 FIXED IMPORT LOGIC
+    handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+
+      reader.onload = (e) => {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+        let currentGender = null;
+        let students = [];
+
+        const isGenderRow = (text) => {
+          const t = text.toUpperCase().trim();
+          if (t === 'MALE') return 'Male';
+          if (t === 'FEMALE') return 'Female';
+          return null;
+        };
+
+        const isHeader = (text) => {
+          const t = text.toUpperCase();
           return (
-            !adviserIds.includes(t.id) ||
-            (this.editingSection && this.editingSection.adviser_id === t.id)
+            t.includes('SCHOOL') ||
+            t.includes('LEARNERS') ||
+            t.includes('NAME') ||
+            t.includes('GRADE') ||
+            t.includes('SECTION') ||
+            t.includes('TEACHER') ||
+            t.includes('SUBJECT') ||
+            t.includes('HIGHEST')
           );
+        };
+
+        rows.forEach(row => {
+          if (!row) return;
+
+          const colA = String(row[0] || '').trim();
+          const colB = String(row[1] || '').trim();
+
+          // ✅ STEP 1: detect gender section FIRST
+          const detectedGender = isGenderRow(colA || colB);
+
+          if (detectedGender) {
+            currentGender = detectedGender;
+            return;
+          }
+
+          // ❌ skip if no active section yet
+          if (!currentGender) return;
+
+          // ❌ skip headers
+          if (isHeader(colA) || isHeader(colB)) return;
+
+          // ❌ skip empty rows
+          if (!colA && !colB) return;
+
+          // ✅ student name (prefer column B)
+          let name = colB || colA;
+
+          if (!name) return;
+
+          // ❌ skip numeric-only rows
+          if (!isNaN(name)) return;
+
+          students.push({
+            name: name.trim(),
+            gender: currentGender
+          });
         });
 
-      } catch (err) {
-        console.error(err);
-      }
-    },
+        console.log('FINAL PARSED:', students);
 
-    async submitSection() {
-      this.errors = {};
-
-      const duplicate = this.sections.find(s => 
-        s.grade_level === this.newSection.grade_level &&
-        s.name.toLowerCase() === this.newSection.name.toLowerCase() &&
-        (!this.editingSection || s.id !== this.editingSection.id)
-      );
-
-      if (duplicate) {
-        this.errors.name = ['This section already exists in this grade.'];
-        return;
-      }
-
-      try {
-        const payload = { ...this.newSection };
-
-        if (this.editingSection) {
-          await api.put(`/sections/${this.editingSection.id}/update`, payload);
-          alert('Section updated!');
-        } else {
-          await api.post('/sections/create', payload);
-          alert('Section created!');
-        }
-
-        await this.fetchSections(); // 🔥 triggers watcher → refresh teachers
-        this.closeModal();
-
-      } catch (error) {
-        if (error.response && error.response.status === 422) {
-          this.errors = error.response.data.errors;
-        } else {
-          console.error(error);
-          alert('Unexpected error.');
-        }
-      }
-    },
-
-    async deleteSection(id) {
-      if (confirm('Are you sure?')) {
-        try {
-          await api.delete(`/sections/${id}/delete`);
-          this.sections = this.sections.filter(s => s.id !== id);
-        } catch (err) {
-          console.error(err);
-        }
-      }
-    },
-
-    editSection(section) {
-      this.editingSection = section;
-      this.newSection = {
-        grade_level: section.grade_level,
-        name: section.name,
-        adviser_id: section.adviser_id
+        this.importPreview = students;
       };
-      this.isModalOpen = true;
-      this.errors = {};
+
+      reader.readAsArrayBuffer(file);
     },
+
+
+    async importStudents() {
+      try {
+        this.isProcessingImport = true;
+
+        await api.post(`/sections/bulk-import-students`, {
+          section_id: this.selectedSection.id,
+          students: this.importPreview
+        });
+
+        alert('Imported successfully!');
+
+        // ✅ IMPORTANT: refresh student list
+        await this.fetchSectionStudents();
+
+        this.importModal = false;
+        this.importPreview = [];
+
+      } catch (err) {
+        console.log(err.response?.data || err);
+        alert('Import failed');
+      } finally {
+        this.isProcessingImport = false;
+      }
+    },
+
+
+    async fetchSectionStudents() {
+      try {
+        if (!this.selectedSection?.id) return;
+
+        const res = await api.get(`/sections/${this.selectedSection.id}/students`);
+        this.students = res.data;
+
+      } catch (err) {
+        console.log('Fetch students error:', err.response?.data || err);
+        this.students = [];
+      }
+    },
+
+
+
+    submitStudent() {
+      this.confirmStudentModal = true;
+
+      this.pendingStudentAction = async () => {
+        const payload = {
+          ...this.studentForm,
+          section_id: this.selectedSection.id
+        };
+
+        try {
+          if (this.editingStudent) {
+            const res = await api.put(
+              `/students/${this.editingStudent.id}/update`,
+              payload
+            );
+
+            const index = this.students.findIndex(
+              s => s.id === this.editingStudent.id
+            );
+
+            if (index !== -1) {
+              this.students.splice(index, 1, res.data);
+            }
+
+          } else {
+            const res = await api.post('/students/create', payload);
+            this.students.push(res.data);
+          }
+
+          await this.fetchSectionStudents();
+
+
+          this.closeStudentModal();
+        } catch (err) {
+          console.log(err.response?.data || err);
+          alert('Failed to save student');
+        }
+      };
+    },
+
+
+
+
+    editStudent(student) {
+      this.editingStudent = student;
+      this.studentForm = {
+        name: student.name,
+        gender: student.gender
+      };
+      this.studentModal = true;
+    },
+
+    async deleteStudent(id) {
+      try {
+        if (!confirm('Delete this student?')) return;
+
+        await api.delete(`/students/${id}/delete`);
+
+        // ✅ instant UI update
+        this.students = this.students.filter(s => s.id !== id);
+
+      } catch (err) {
+        console.log(err.response?.data || err);
+        alert('Failed to delete student');
+      }
+    },
+
+    async executeStudentAction() {
+      if (this.pendingStudentAction) {
+        await this.pendingStudentAction();
+      }
+
+      this.confirmStudentModal = false;
+      this.pendingStudentAction = null;
+    },
+
+    async confirmDeleteStudent() {
+      try {
+        await api.delete(`/students/${this.pendingDeleteStudentId}/delete`);
+
+        this.students = this.students.filter(
+          s => s.id !== this.pendingDeleteStudentId
+        );
+
+      } catch (err) {
+        console.log(err.response?.data || err);
+        alert('Failed to delete student');
+      }
+
+      this.showDeleteStudentModal = false;
+      this.pendingDeleteStudentId = null;
+    },
+
+    deleteStudent(id) {
+      this.pendingDeleteStudentId = id;
+      this.showDeleteStudentModal = true;
+    },
+
+    closeAllModals() {
+    this.isModalOpen = false;
+    this.showDeleteModal = false;
+    this.studentModal = false;
+    this.importModal = false;
+    this.confirmStudentModal = false;
+    this.showDeleteStudentModal = false;
+  }
+
   }
 };
 </script>
-
-<style scoped>
-.backdrop-blur-sm {
-  backdrop-filter: blur(5px);
-}
-.text-red-500 {
-  color: red;
-}
-</style>

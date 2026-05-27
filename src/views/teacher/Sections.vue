@@ -19,7 +19,7 @@
       </select>
     </div>
 
-    <!-- ===================== SECTIONS TABLE ===================== -->
+    <!-- ===================== TABLE ===================== -->
     <div v-if="filteredSections.length">
       <table class="table-auto w-full border border-gray-300">
         <thead class="bg-gray-200">
@@ -31,6 +31,7 @@
             <th class="border px-2 py-1">Action</th>
           </tr>
         </thead>
+
         <tbody>
           <tr v-for="(sec, index) in filteredSections" :key="sec.id">
             <td class="border px-2 py-1">{{ index + 1 }}</td>
@@ -50,31 +51,41 @@
       </table>
     </div>
 
-    <!-- EMPTY STATE -->
+    <!-- EMPTY -->
     <div v-else>
       <p class="text-gray-500 mt-4">No sections found.</p>
     </div>
 
-    <!-- ===================== ASSIGN MODAL ===================== -->
+    <!-- ===================== MODAL ===================== -->
     <div
       v-if="selectedSection"
       class="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center"
     >
       <div class="bg-white p-6 rounded w-96">
-        <h3 class="text-lg font-bold mb-4">Assign Yourself</h3>
+        <h3 class="text-lg font-bold mb-4">Assign Subject</h3>
+
         <p class="mb-2">
           <strong>Grade:</strong> {{ selectedSection.grade }} <br />
           <strong>Section:</strong> {{ selectedSection.section }}
         </p>
 
+        <!-- SUBJECT DROPDOWN -->
         <label class="block mb-2">Select Subject</label>
-        <select v-model="assignedSubject" class="w-full px-3 py-2 border rounded mb-4">
+        <select
+          v-model="assignedSubjectId"
+          class="w-full px-3 py-2 border rounded mb-4"
+        >
           <option value="">-- Select Subject --</option>
-          <option v-for="subject in subjects" :key="subject" :value="subject">
-            {{ subject }}
+          <option
+            v-for="subject in subjects"
+            :key="subject.id"
+            :value="subject.id"
+          >
+            {{ subject.name }}
           </option>
         </select>
 
+        <!-- ACTIONS -->
         <div class="flex justify-end gap-2">
           <button
             @click="assignTeacher"
@@ -95,107 +106,116 @@
 </template>
 
 <script>
+import api from "@/services/api";
+
 export default {
   data() {
     return {
       sections: [],
-      searchQuery: '',
-      selectedGrade: '',
+      subjects: [],
+
+      searchQuery: "",
+      selectedGrade: "",
+
       selectedSection: null,
-      assignedSubject: '',
-      subjects: [
-        'Math',
-        'Science',
-        'English',
-        'Filipino',
-        'History',
-        'ICT'
-      ] // Add more subjects if needed
+      assignedSubjectId: ""
     };
   },
 
   mounted() {
     this.fetchSections();
+    this.fetchSubjects();
   },
 
   computed: {
     filteredSections() {
-      return this.sections.filter(sec => {
-        const matchesSearch = [sec.grade, sec.section, sec.adviser]
-          .some(field => field.toLowerCase().includes(this.searchQuery.toLowerCase()));
+      return this.sections.filter((sec) => {
+        const search = this.searchQuery.toLowerCase();
 
-        const matchesGrade = this.selectedGrade ? sec.grade === this.selectedGrade : true;
+        const matchesSearch = [
+          sec.grade,
+          sec.section,
+          sec.adviser
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(search);
+
+        const matchesGrade = this.selectedGrade
+          ? sec.grade === this.selectedGrade
+          : true;
 
         return matchesSearch && matchesGrade;
       });
     },
 
     uniqueGrades() {
-      return [...new Set(this.sections.map(sec => sec.grade))];
+      return [...new Set(this.sections.map((sec) => sec.grade))];
     }
   },
 
   methods: {
+    // ================= FETCH SECTIONS =================
     async fetchSections() {
       try {
-        const res = await fetch('http://127.0.0.1:8000/api/sections');
-        const data = await res.json();
+        const res = await api.get("/sections");
 
-        this.sections = data.map(sec => ({
+        this.sections = res.data.map((sec) => ({
           id: sec.id,
           grade: sec.grade_level,
           section: sec.name,
-          adviser: sec.adviser ? sec.adviser.username : 'No Adviser'
+          adviser: sec.adviser ? sec.adviser.username : "No Adviser"
         }));
-
-        console.log("Fetched Sections:", this.sections);
       } catch (error) {
         console.error("Error fetching sections:", error);
       }
     },
 
+    // ================= FETCH SUBJECTS =================
+    async fetchSubjects() {
+      try {
+        const res = await api.get("/subjects");
+
+        // supports both paginated or plain array
+        this.subjects = res.data.data ?? res.data;
+      } catch (error) {
+        console.error("Error fetching subjects:", error);
+      }
+    },
+
+    // ================= MODAL =================
     openAssignModal(section) {
       this.selectedSection = section;
-      this.assignedSubject = '';
+      this.assignedSubjectId = "";
     },
 
     closeAssignModal() {
       this.selectedSection = null;
-      this.assignedSubject = '';
+      this.assignedSubjectId = "";
     },
 
+    // ================= ASSIGN =================
     async assignTeacher() {
-      if (!this.assignedSubject) {
-        alert('Please select a subject to assign.');
+      if (!this.assignedSubjectId) {
+        alert("Please select a subject.");
         return;
       }
 
       try {
-        const res = await fetch(
-          `http://127.0.0.1:8000/api/sections/${this.selectedSection.id}/assign-teacher`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              subject: this.assignedSubject
-            })
-          }
-        );
+        const payload = {
+          teacher_id: 1, // replace later with logged-in user
+          subject_id: this.assignedSubjectId,
+          section_id: this.selectedSection.id,
+          grade_level: this.selectedSection.grade
+        };
 
-        const data = await res.json();
+        const res = await api.post("/assignments", payload);
 
-        if (res.ok) {
-          alert(`You are now assigned to teach ${this.assignedSubject} in ${this.selectedSection.section}`);
-          this.closeAssignModal();
-          this.fetchSections();
-        } else {
-          alert(data.message || 'Failed to assign teacher.');
-        }
+        alert("Assignment created successfully!");
+        this.closeAssignModal();
       } catch (error) {
         console.error(error);
-        alert('Error assigning teacher.');
+        alert(error.response?.data?.message || "Error assigning teacher.");
       }
     }
   }

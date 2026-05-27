@@ -2,16 +2,13 @@
   <div class="min-h-screen flex items-center justify-center bg-gray-100">
     <div class="card w-96">
 
-      <!-- Header -->
       <div class="card-header text-center text-xl font-bold">
         Login
       </div>
 
-      <!-- Body -->
       <div class="card-body">
 
-        <!-- Email Input -->
-        <input 
+        <input
           ref="emailInput"
           v-model="email"
           type="email"
@@ -20,7 +17,6 @@
           @keyup.enter="focusPassword"
         />
 
-        <!-- Password Input -->
         <input
           ref="passwordInput"
           v-model="password"
@@ -30,16 +26,11 @@
           @keyup.enter="login"
         />
 
-        <!-- Error Message -->
         <p v-if="errorMessage" class="text-red-600 mb-4 text-sm">
           {{ errorMessage }}
         </p>
 
-        <!-- Login Button -->
-        <button 
-          class="btn-primary w-full"
-          @click="login"
-        >
+        <button class="btn-primary w-full" @click="login">
           Login
         </button>
 
@@ -59,6 +50,7 @@ const password = ref('')
 const errorMessage = ref('')
 
 const router = useRouter()
+
 const emailInput = ref(null)
 const passwordInput = ref(null)
 
@@ -67,7 +59,7 @@ function focusPassword() {
 }
 
 async function login() {
-  errorMessage.value = '' // reset previous error
+  errorMessage.value = ''
 
   if (!email.value || !password.value) {
     errorMessage.value = 'Please enter email and password'
@@ -80,44 +72,36 @@ async function login() {
       password: password.value
     })
 
-    const user = response.data.user
+    // ✅ FIX: get BOTH user and token
+    const { user, token } = response.data
 
-    if (!user) {
-      errorMessage.value = 'Invalid login'
+    if (!user || !token) {
+      errorMessage.value = 'Invalid login response'
       return
     }
 
-    // Store user
-    localStorage.setItem('user', JSON.stringify({
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      role: user.role
-    }))
+    // ✅ SAVE AUTH DATA
+    localStorage.setItem('user', JSON.stringify(user))
+    localStorage.setItem('token', token)
 
-    // Route based on role
-    if (user.role === 'admin') router.push('/admin/dashboard')
-    else if (user.role === 'teacher') router.push('/teacher/dashboard')
-    else errorMessage.value = 'Unknown role'
+    // Redirect based on role
+    if (user.role === 'admin') {
+      router.push('/admin/dashboard')
+    } 
+    else if (user.role === 'teacher') {
+      router.push('/teacher/dashboard')
+    } 
+    else {
+      errorMessage.value = 'Unauthorized role'
+    }
 
   } catch (error) {
     console.error(error)
 
-    // Laravel usually sends 422 (validation) or 401 (unauthorized)
-    if (error.response) {
-      const status = error.response.status
-
-      // Use backend message if exists
-      if (error.response.data && error.response.data.message) {
-        errorMessage.value = error.response.data.message
-      } else if (status === 401) {
-        errorMessage.value = 'Invalid credentials'
-      } else if (status === 422) {
-        // Validation error
-        errorMessage.value = Object.values(error.response.data.errors).flat().join(' ')
-      } else {
-        errorMessage.value = `Login failed. Status code: ${status}`
-      }
+    if (error.response?.data?.message) {
+      errorMessage.value = error.response.data.message
+    } else {
+      errorMessage.value = 'Login failed or server error'
     }
   }
 }

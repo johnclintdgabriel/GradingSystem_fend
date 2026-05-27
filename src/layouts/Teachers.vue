@@ -88,12 +88,15 @@
       <header class="bg-white shadow p-5 flex items-center justify-between">
         <button @click="sidebarOpen = !sidebarOpen" class="text-gray-700 lg:hidden">☰</button>
         <h1 class="font-bold">Teacher Portal</h1>
-        <div class="text-gray-600">Welcome Teacher</div>
+
+        <!-- ✅ FIXED: Dynamic user display -->
+        <div class="text-gray-600">
+          Welcome {{ user?.username || 'Teacher' }}
+        </div>
       </header>
 
       <!-- Page Content -->
       <main class="flex-1 p-4 lg:p-8 overflow-y-auto">
-        <!-- 🔥 FIX: force re-render -->
         <router-view :key="$route.fullPath" />
       </main>
 
@@ -103,13 +106,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 
 const router = useRouter();
 
 const sidebarOpen = ref(false);
 const sidebarCollapsed = ref(false);
+
+// ✅ USER STATE
+const user = ref<any>(null);
+
+// ✅ LOAD USER FROM LOCALSTORAGE
+onMounted(() => {
+  const storedUser = localStorage.getItem("user");
+  user.value = storedUser ? JSON.parse(storedUser) : null;
+});
 
 const toggleSidebar = () => {
   if (window.innerWidth >= 1024) {

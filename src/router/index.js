@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-// Admin Views
+// ================= ADMIN =================
 import AdminDashboard from '../views/Admin/AdminDashboard.vue'
 import AdminStudents from '../views/Admin/AdminStudents.vue'
 import AdminSubjects from '../views/Admin/AdminSubjects.vue'
@@ -9,64 +9,126 @@ import AdminSections from '../views/Admin/AdminSections.vue'
 import AdminUsers from '../views/Admin/Users.vue'
 import AdminRegister from '../views/Admin/AdminRegister.vue'
 
-// Teacher Views
+// ================= TEACHER =================
 import TeacherDashboard from '../views/teacher/TeacherDashboard.vue'
 import Sections from '../views/teacher/Sections.vue'
 import Grades from '../views/teacher/Grades.vue'
 import Attendance from '../views/teacher/Attendance.vue'
 
-// Public
+// ================= PUBLIC =================
 import Login from '../views/Login.vue'
 
-// Layouts
+// ================= LAYOUTS =================
 import AppLayout from '../layouts/AppLayout.vue'
 import Teachers from '../layouts/Teachers.vue'
 
 const routes = [
 
+  // ================= ROOT =================
   {
     path: '/',
     redirect: '/login'
   },
 
+  // ================= LOGIN =================
   {
     path: '/login',
     component: Login
   },
 
-  // ADMIN
+  // ================= ADMIN =================
   {
     path: '/admin',
     component: AppLayout,
-    redirect: '/admin/dashboard',
+    meta: { requiresAuth: true, role: 'admin' },
+
     children: [
-      { path: 'dashboard', component: AdminDashboard, meta: { requiresAuth: true, role: 'admin' } },
-      { path: 'students', component: AdminStudents, meta: { requiresAuth: true, role: 'admin' } },
-      { path: 'subjects', component: AdminSubjects, meta: { requiresAuth: true, role: 'admin' } },
-      { path: 'grades', component: AdminGrades, meta: { requiresAuth: true, role: 'admin' } },
-      { path: 'sections', component: AdminSections, meta: { requiresAuth: true, role: 'admin' } },
-      { path: 'users', component: AdminUsers, meta: { requiresAuth: true, role: 'admin' } },
-      { path: 'register', component: AdminRegister, meta: { requiresAuth: true, role: 'admin' } }
+
+      {
+        path: '',
+        redirect: '/admin/dashboard'
+      },
+
+      {
+        path: 'dashboard',
+        component: AdminDashboard
+      },
+
+      {
+        path: 'students',
+        component: AdminStudents
+      },
+
+      {
+        path: 'subjects',
+        component: AdminSubjects
+      },
+
+      {
+        path: 'grades',
+        component: AdminGrades
+      },
+
+      {
+        path: 'sections',
+        component: AdminSections
+      },
+
+      {
+        path: 'users',
+        component: AdminUsers
+      },
+
+      {
+        path: 'register',
+        component: AdminRegister
+      }
+
     ]
   },
 
-  // TEACHER
+  // ================= TEACHER =================
   {
     path: '/teacher',
     component: Teachers,
-    redirect: '/teacher/dashboard',
+    meta: { requiresAuth: true, role: 'teacher' },
+
     children: [
-      { path: 'dashboard', component: TeacherDashboard, meta: { requiresAuth: true, role: 'teacher' } },
-      { path: 'grades', component: Grades, meta: { requiresAuth: true, role: 'teacher' } },
-      { path: 'sections', component: Sections, meta: { requiresAuth: true, role: 'teacher' } },
-      { path: 'attendance', component: Attendance, meta: { requiresAuth: true, role: 'teacher' } }
+
+      {
+        path: '',
+        redirect: '/teacher/dashboard'
+      },
+
+      {
+        path: 'dashboard',
+        component: TeacherDashboard
+      },
+
+      {
+        path: 'grades',
+        component: Grades
+      },
+
+      {
+        path: 'sections',
+        component: Sections
+      },
+
+      {
+        path: 'attendance',
+        component: Attendance
+      }
+
     ]
   },
 
+  // ================= 404 =================
   {
     path: '/:catchAll(.*)',
     redirect: '/login'
   }
+
 ]
 
 const router = createRouter({
@@ -74,27 +136,51 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {
+// ================= ROUTE GUARD =================
+router.beforeEach((to, from, next) => {
 
-  const stored = localStorage.getItem('user')
-  const user = stored ? JSON.parse(stored) : null
+  const storedUser = localStorage.getItem('user')
+  const user = storedUser ? JSON.parse(storedUser) : null
 
-  const isLoggedIn = !!user
-
-  if (to.meta.requiresAuth && !isLoggedIn) {
-    return { path: '/login' }
+  // -----------------------------
+  // NOT LOGGED IN
+  // -----------------------------
+  if (to.meta.requiresAuth && !user) {
+    return next('/login')
   }
 
+  // -----------------------------
+  // ROLE PROTECTION
+  // -----------------------------
   if (to.meta.role && user?.role !== to.meta.role) {
-    return { path: '/login' }
+
+    // redirect based on ACTUAL role
+    if (user?.role === 'admin') {
+      return next('/admin/dashboard')
+    }
+
+    if (user?.role === 'teacher') {
+      return next('/teacher/dashboard')
+    }
+
+    return next('/login')
   }
 
-  if (to.path === '/login' && isLoggedIn) {
-    return user.role === 'admin'
-      ? '/admin/dashboard'
-      : '/teacher/dashboard'
+  // -----------------------------
+  // PREVENT LOGIN ACCESS
+  // -----------------------------
+  if (to.path === '/login' && user) {
+
+    if (user.role === 'admin') {
+      return next('/admin/dashboard')
+    }
+
+    if (user.role === 'teacher') {
+      return next('/teacher/dashboard')
+    }
   }
 
+  next()
 })
 
 export default router
